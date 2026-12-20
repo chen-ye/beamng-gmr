@@ -199,10 +199,10 @@ def asphalt_texture(size=2048):
         d.rectangle([u - size // 256, 0, u + size // 256, size], fill=(160, 158, 148, 225))
     for o0, o1 in [(-0.19, -0.07), (0.07, 0.19)]:
         d.rectangle([(o0 + 5) / 10 * size, 0, (o1 + 5) / 10 * size, size],
-                    fill=(140, 114, 46, 225))
+                    fill=(128, 106, 58, 225))
     # dirt/gravel shoulders outside asphalt
     for x0, x1 in [(0, int(0.08 * size)), (int(0.92 * size), size)]:
-        sh = noise_texture(size, (94, 84, 66), (44, 38, 30), seed=13, blotch=10, grain=22)
+        sh = noise_texture(size, (80, 74, 62), (46, 42, 36), seed=13, blotch=10, grain=22)
         img.paste(sh.crop((x0, 0, x1, size)), (x0, 0))
     a = np.asarray(img).astype('float32')
     # wheel-track wear: darker polished bands, lane centres at +-1.8m
@@ -528,9 +528,9 @@ def build_textures(materials):
 
 # ---------------- terrain ----------------
 TERRAIN_MATS = [  # name, groundmodel, base rgb, variation, tile m
-    ('gmr_chaparral', 'grass', (44, 50, 36), (34, 34, 26), 40),
+    ('gmr_chaparral', 'grass', (48, 47, 38), (34, 33, 28), 40),
     ('gmr_rock', 'rock', (102, 94, 82), (48, 44, 38), 48),
-    ('gmr_golden', 'grass', (60, 54, 38), (34, 32, 24), 40),
+    ('gmr_golden', 'grass', (58, 53, 42), (34, 31, 27), 40),
     ('gmr_urban', 'dirt', (88, 82, 70), (36, 34, 30), 64),
 ]
 
@@ -608,7 +608,7 @@ def build_terrain():
                                 ('flat_mid_m', (128, 128, 128), 512, '.data.png')]:
         save_tex(Image.new('RGB', (sz, sz), rgb), f'{tdir}/{nm}{suffix}')
         flats[nm] = f'{VP}/art/terrains/{nm}{suffix}'
-    tv = '_v5'  # bump on terrain palette change (cooked cache bust)
+    tv = '_v8'  # bump on terrain palette change (cooked cache bust)
     save_tex(noise_texture(512, (106, 108, 92), (70, 70, 58), seed=97, blotch=4, grain=18),
              f'{tdir}/gmr_detail{tv}.color.png')
     detail_tex = f'{VP}/art/terrains/gmr_detail{tv}.color.png'
@@ -619,7 +619,7 @@ def build_terrain():
     # macro multiplies base color: keep it near-white with an olive tint,
     # a mid-value tinted macro squares the darkness (black ground, r38-41)
     macro_img = Image.fromarray(np.dstack([
-        macro_n * 72 + 112, macro_n * 72 + 108, macro_n * 72 + 78]).astype('uint8'))
+        macro_n * 64 + 100, macro_n * 64 + 98, macro_n * 64 + 86]).astype('uint8'))
     save_tex(macro_img, f'{tdir}/gmr_macro{tv}.color.png')
     macro_tex = f'{VP}/art/terrains/gmr_macro{tv}.color.png'
     det_h = periodic_noise(512, 73, octaves=(8, 16, 32, 64, 128))
@@ -645,7 +645,7 @@ def build_terrain():
         save_tex(Image.fromarray(np.clip(arr, 0, 255).astype('uint8')),
                  f'{tdir}/{name}{tv}.color.png')
         base = f'{VP}/art/terrains/{name}{tv}.color.png'
-        save_tex(normal_from_height(hgt * 0.7 + fine * 0.3, 0.45 if name == 'gmr_rock' else 0.28),
+        save_tex(normal_from_height(hgt * 0.7 + fine * 0.3, 0.6 if name == 'gmr_rock' else 0.45),
                  f'{tdir}/{name}.normal.png')
         save_tex(Image.fromarray(np.dstack([(1 - hgt) * 70 + 170] * 3).astype('uint8')),
                  f'{tdir}/{name}_rough.data.png')
@@ -663,7 +663,7 @@ def build_terrain():
         for group, texbase, texmacro, texdetail, mstr, dstr in [
                 ('baseColor', base, macro_tex, detail_tex, [0.75, 0.75], [0.28, 0.28]),
                 ('normal', f'{VP}/art/terrains/{name}.normal.png',
-                 flats['flat_normal_m'], detail_normal, [0, 0], [0.15, 0.15]),
+                 flats['flat_normal_m'], detail_normal, [0, 0], [0.5, 0.5]),
                 ('roughness', f'{VP}/art/terrains/{name}_rough.data.png',
                  flats['flat_rough_m'], flats['flat_rough_m'], [0, 0], [0, 0]),
                 ('ao', f'{VP}/art/terrains/{name}_ao.data.png',
@@ -947,7 +947,7 @@ def build_chunks(materials):
             ez[:, 0] = np.maximum(ez[:, 0], zs[:, 0 if side < 0 else -1] - 0.06)
             eu = np.tile(np.array([0.0, 0.45, 1.0]), (len(idxs), 1))
             if side < 0:  # keep offsets ascending for winding
-                eoffs, ez, eu = eoffs[::-1], ez[:, ::-1], eu[:, ::-1]
+                eoffs, ez, eu = eoffs[:, ::-1], ez[:, ::-1], eu[:, ::-1]
             merge_mesh(road, strip_mesh(idxs, eoffs, ez, eu, 'gmr_edge', v_scale=0.25))
         write_dae(f'{OUT}/art/shapes/road_{ch:02d}.dae', f'road_{ch:02d}', road)
         statics.append((f'road_{ch:02d}', f'art/shapes/road_{ch:02d}.dae', 'Visible Mesh Final'))
@@ -1201,7 +1201,7 @@ def build_vegetation(target=215000):
         # bias toward the road corridor where vegetation is actually seen
         sigma = 22 if rng.random() < 0.55 else 165
         off = np.clip(rng.normal(0, sigma), -460, 460)
-        if abs(off) < 7.5:
+        if abs(off) < 5.2:
             continue
         px, py = x[i] + nx[i] * off, y[i] + ny[i] * off
         gz = float(sample_dem(np.array([px]), np.array([py]))[0])
@@ -1339,11 +1339,14 @@ def build_level(statics, ts_name, veg_counts):
          'fogAtmosphereHeight': 900, 'gravity': -9.80665,
          'globalEnviromentMap': 'BNG_Sky_02_cubemap'},
         {'name': 'tod', 'class': 'TimeOfDay', '__parent': 'Environment',
-         'startTime': 0.30, 'time': 0.30, 'play': False, 'axisTilt': 23.44,
+         'startTime': 0.38, 'time': 0.38, 'play': False, 'axisTilt': 23.44,
          'dayLength': 1800, 'latitude': 34.19, 'longitude': -117.83,
          'year': 2026, 'month': 6, 'day': 20, 'utcOffset': '-7',
          'celestialProfile': 'earth'},
-        {'name': 'sunsky', 'class': 'ScatterSky', '__parent': 'Environment'},
+        {'name': 'sunsky', 'class': 'ScatterSky', '__parent': 'Environment',
+         'rayleighScattering': 0.0035, 'mieScattering': 0.004,
+         'skyBrightness': 18, 'ambientScale': [0.55, 0.6, 0.7],
+         'sunScale': [1.1, 1.05, 0.95], 'exposure': 1.0},
     ]
     write_lines(f'{OUT}/main/MissionGroup/Environment/items.level.json', env)
     write_lines(f'{OUT}/main/MissionGroup/Terrain/items.level.json', [
@@ -1361,10 +1364,10 @@ def build_level(statics, ts_name, veg_counts):
          'scale': [1, 1, 1], 'collisionType': col}
         for name, rel, col in statics])
     gc_types = [  # layer, uv quadrant, prob, sizeMin, sizeMax, slope, wind, shape
-        ('gmr_golden', [0.0, 0.5, 0.5, 0.5], 0.50, 0.40, 1.0, 50, 0.7, ''),
-        ('gmr_chaparral', [0.5, 0.5, 0.5, 0.5], 0.50, 0.40, 1.0, 50, 0.7, ''),
-        ('gmr_chaparral', [0.0, 0.0, 0.5, 0.5], 0.18, 1.2, 2.4, 50, 0.25, ''),
-        ('gmr_golden', [0.5, 0.0, 0.5, 0.5], 0.18, 1.2, 2.4, 50, 0.25, ''),
+        ('gmr_golden', [0.0, 0.5, 0.5, 0.5], 0.34, 0.35, 0.8, 50, 0.7, ''),
+        ('gmr_chaparral', [0.5, 0.5, 0.5, 0.5], 0.42, 0.35, 0.85, 50, 0.7, ''),
+        ('gmr_chaparral', [0.0, 0.0, 0.5, 0.5], 0.26, 1.2, 2.4, 50, 0.25, ''),
+        ('gmr_golden', [0.5, 0.0, 0.5, 0.5], 0.24, 1.2, 2.4, 50, 0.25, ''),
         ('gmr_rock', [0.0, 0.0, 1.0, 1.0], 0.06, 0.35, 1.7, 60, 0.0,
          f'{VP}/art/shapes/gc_rock.dae'),
     ]

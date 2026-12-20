@@ -103,3 +103,13 @@ chevron still unverified; (8) flat lighting, black-blob shadows.
 Diagnosis r38-41: tinted mid-value macro multiplies base color and squares
 the darkness; macro must stay near-white with a tint. Cooked terrain cache
 repacks on change (log-verified); texture filename versioning (tv) kept.
+
+## External review (2026-12-20, via user)
+Live Pages doc stale (through rebuild23/progress41); judged that frame
+4.5 vanilla / 3.5 real. Verified code findings: eoffs[::-1] axis bug
+line 950 (stations reversed, not lateral columns); baked tan shoulder
+in asphalt_texture; GC tuft/shrub weight inversion + dead code +
+white-noise alpha; default ScatterSky, startTime 0.30; veg bald
+buffer abs(off)<7.5; oaks ungated by concavity; corridor ortho
+stretch; cobble wall cap UV constant + smooth normals; prop spacing
+rhythm; make_review SHOTS stale. Adopted as pass order.
