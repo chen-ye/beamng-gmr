@@ -1,0 +1,5 @@
+data/
+build/
+reference/
+__pycache__/
+*.pyc
