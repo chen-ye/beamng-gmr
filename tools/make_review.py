@@ -9,6 +9,11 @@ SHOTS = [
     ("progress/31_ref_italy.jpg", "REF vanilla Italy, Norte"),
     ("refs/ref3.jpg", "REF real Glendora Mountain Road"),
     ("refs/ref2.jpg", "REF real Glendora Ridge Road"),
+    ("progress/70_gcdensity_mid.jpg", "OURS rebuild51 GC density+fog Mid spawn"),
+    ("progress/69_cobble_mid.jpg", "OURS rebuild50 cobble normals Mid spawn"),
+    ("progress/68_macro_mid.jpg", "OURS rebuild49 achromatic macro Mid spawn"),
+    ("progress/67_gcvswap_mid.jpg", "OURS rebuild48 GC v-swap + achromatic macro (snow overshoot) Mid spawn"),
+    ("progress/66_reviewfix_mid.jpg", "OURS rebuild47 review fixes verified Mid spawn"),
     ("progress/65_tufts_mid.jpg", "OURS rebuild46 tuft demotion Mid spawn (GC cards flat - regression)"),
     ("progress/64_terrain8_mid.jpg", "OURS rebuild45 terrain straw Mid spawn"),
     ("progress/61_terrain5_mid.jpg", "OURS rebuild42 terrain macro fix Mid spawn"),
@@ -42,7 +47,7 @@ def embed(path, w=900):
 review = open(os.path.join(ROOT, "REVIEW.md")).read()
 import html
 parts = ["<!doctype html><meta charset=utf-8><title>beamng-gmr visual review</title>",
-"<meta name=viewport content='width=device-width, initial-scale=1'>" "<style>body{font-family:system-ui;max-width:1100px;margin:2em auto;padding:0 1em;background:#111;color:#eee}"
+"<meta name=viewport content='width=device-width, initial-scale=1'>" "<style>body{font-family:system-ui;max-width:900px;margin:2em auto;padding:0 1em;background:#111;color:#eee}"
 "img{width:100%;border-radius:6px}figure{margin:2em 0}figcaption{color:#bbb;margin:.4em 0}"
 "pre{white-space:pre-wrap;background:#1c1c1c;padding:1em;border-radius:6px}</style>",
 "<h1>beamng-gmr – visual review</h1>"]

@@ -200,10 +200,7 @@ def asphalt_texture(size=2048):
     for o0, o1 in [(-0.19, -0.07), (0.07, 0.19)]:
         d.rectangle([(o0 + 5) / 10 * size, 0, (o1 + 5) / 10 * size, size],
                     fill=(128, 106, 58, 225))
-    # dirt/gravel shoulders outside asphalt
-    for x0, x1 in [(0, int(0.08 * size)), (int(0.92 * size), size)]:
-        sh = noise_texture(size, (80, 74, 62), (46, 42, 36), seed=13, blotch=10, grain=22)
-        img.paste(sh.crop((x0, 0, x1, size)), (x0, 0))
+    # shoulders handled by gmr_edge mesh (no baked stripe)
     a = np.asarray(img).astype('float32')
     # wheel-track wear: darker polished bands, lane centres at +-1.8m
     u = np.linspace(-5, 5, size)
@@ -212,6 +209,16 @@ def asphalt_texture(size=2048):
         wear -= 0.13 * np.exp(-((u - c) / 0.34) ** 2)
     wear -= 0.05 * np.exp(-(u / 0.5) ** 2)  # centre oil
     a *= wear[None, :, None]
+    # transverse cracks: jagged partial-width dark lines across lanes
+    dc = ImageDraw.Draw(img, 'RGBA')
+    rc = np.random.default_rng(7)
+    for _ in range(5):
+        yy = int(rc.uniform(0, size)); x0 = int(rc.uniform(0.08, 0.3) * size)
+        x1 = int(rc.uniform(0.6, 0.92) * size); pts = []
+        for xx in range(x0, x1, 24):
+            pts.append((xx, yy + int(rc.normal(0, 5))))
+        dc.line(pts, fill=(38, 36, 32, 200), width=3)
+        dc.line([(px_, py_ + 3) for px_, py_ in pts], fill=(120, 116, 106, 90), width=2)
     # paint wear + general fade blotches
     fade = np.asarray(noise_texture(size, (128, 128, 128), (80, 80, 80),
                                     seed=17, blotch=14, grain=10)).astype('float32')[:, :, 0] / 255
@@ -318,7 +325,7 @@ def species_texture(name, seed):
     pts = np.array([(x, y) for x, y, d in tips if d <= 1], dtype=float)
     for _ in range(density):
         if len(pts) and r.random() < 0.82:
-            cx, cy = pts[r.integers(0, len(pts))] + r.normal(0, 34, 2)
+            cx, cy = pts[r.integers(0, len(pts))] + r.normal(0, 14, 2)
         else:
             cx = size / 2 + r.normal(0, 0.30 * size)
             cy = size - abs(r.normal(0.42, 0.24)) * size
@@ -396,8 +403,8 @@ def build_textures(materials):
     aop = Image.new('L', (1024, 1024), 0)
     quads = [[(152, 130, 84), (170, 146, 96), (130, 110, 70)],
              [(74, 88, 50), (92, 104, 62), (58, 72, 42)],
-             [(17, 25, 14), (24, 33, 19), (12, 19, 10)],
-             [(40, 38, 24), (50, 46, 29), (32, 30, 19)]]
+             [(52, 62, 40), (64, 74, 48), (42, 52, 32)],
+             [(84, 78, 54), (96, 88, 62), (70, 65, 44)]]
     r = np.random.default_rng(99)
     dc, do = ImageDraw.Draw(atlas), ImageDraw.Draw(aop)
     for qi, pal in enumerate(quads):
@@ -424,12 +431,6 @@ def build_textures(materials):
             wdt = int(r.uniform(3, 6))
             dc.line([bx, by, tx, ty], fill=col, width=wdt)
             do.line([bx, by, tx, ty], fill=255, width=wdt)
-            if qi >= 2:  # shrub: leaf blobs along stem
-                for t in (0.45, 0.7, 0.95):
-                    x, y = bx + (tx - bx) * t, by + (ty - by) * t
-                    rad = r.uniform(13, 30)
-                    dc.ellipse([x - rad, y - rad * 0.7, x + rad, y + rad * 0.7], fill=col)
-                    do.ellipse([x - rad, y - rad * 0.7, x + rad, y + rad * 0.7], fill=255)
     # erode alpha toward quadrant edges/top so cards have irregular
     # silhouettes with see-through gaps instead of solid rectangles
     aa = np.array(aop).astype('float32')
@@ -608,7 +609,7 @@ def build_terrain():
                                 ('flat_mid_m', (128, 128, 128), 512, '.data.png')]:
         save_tex(Image.new('RGB', (sz, sz), rgb), f'{tdir}/{nm}{suffix}')
         flats[nm] = f'{VP}/art/terrains/{nm}{suffix}'
-    tv = '_v8'  # bump on terrain palette change (cooked cache bust)
+    tv = '_v10'  # bump on terrain palette change (cooked cache bust)
     save_tex(noise_texture(512, (106, 108, 92), (70, 70, 58), seed=97, blotch=4, grain=18),
              f'{tdir}/gmr_detail{tv}.color.png')
     detail_tex = f'{VP}/art/terrains/gmr_detail{tv}.color.png'
@@ -619,7 +620,7 @@ def build_terrain():
     # macro multiplies base color: keep it near-white with an olive tint,
     # a mid-value tinted macro squares the darkness (black ground, r38-41)
     macro_img = Image.fromarray(np.dstack([
-        macro_n * 64 + 100, macro_n * 64 + 98, macro_n * 64 + 86]).astype('uint8'))
+        macro_n * 56 + 98, macro_n * 56 + 97, macro_n * 56 + 94]).astype('uint8'))
     save_tex(macro_img, f'{tdir}/gmr_macro{tv}.color.png')
     macro_tex = f'{VP}/art/terrains/gmr_macro{tv}.color.png'
     det_h = periodic_noise(512, 73, octaves=(8, 16, 32, 64, 128))
@@ -1033,9 +1034,11 @@ def build_chunks(materials):
                 add_mile_marker(props, i)
             if i % 19 == 0:  # power poles ~57 m, left side
                 add_power_pole(props, i)
-            if i % 7 == 0:  # rockfall at cut bases / drop edges
+            if (i * 2654435761 >> 8) % 7 == 0:  # rockfall, jittered, uphill side
                 rr = np.random.default_rng(1000 + i)
-                add_rockfall(props, i, 1 if rr.random() < 0.5 else -1, rr)
+                gl = float(sample_dem(np.array([x[i] - nx[i] * 14]), np.array([y[i] - ny[i] * 14]))[0])
+                gr = float(sample_dem(np.array([x[i] + nx[i] * 14]), np.array([y[i] + ny[i] * 14]))[0])
+                add_rockfall(props, i, 1 if gr > gl else -1, rr)
         # cobble retaining wall segments on drop side (Showdown has ~6 km)
         for side in (-1, 1):
             run = []
@@ -1055,19 +1058,25 @@ def build_chunks(materials):
                         # vertical ribbon: reuse strip with z as height profile
                         wall = Mesh(); rows = []
                         for k, ii in enumerate(run):
+                            # duplicated verts per face: flat normals, cap UVs
                             row = []
-                            for oo, zz, nz in ((4.7, z[ii] - 0.25, 0), (4.7, z[ii] + 0.42, 0.85),
-                                               (5.0, z[ii] + 0.42, 0.85), (5.0, z[ii] - 0.25, 0)):
+                            fn = (-nx[ii] * side, -ny[ii] * side, 0)
+                            bn = (nx[ii] * side, ny[ii] * side, 0)
+                            specs = [(4.7, z[ii] - 0.25, fn, (s[ii] / 2.2, 0.0)),
+                                     (4.7, z[ii] + 0.42, fn, (s[ii] / 2.2, 0.84)),
+                                     (4.7, z[ii] + 0.42, (0, 0, 1), (s[ii] / 2.2, 0.0)),
+                                     (5.0, z[ii] + 0.42, (0, 0, 1), (s[ii] / 2.2, 0.38)),
+                                     (5.0, z[ii] + 0.42, bn, (s[ii] / 2.2, 0.84)),
+                                     (5.0, z[ii] - 0.25, bn, (s[ii] / 2.2, 0.0))]
+                            for oo, zz, nn, uv in specs:
                                 px, py = local(x[ii] + nx[ii] * side * oo,
                                                y[ii] + ny[ii] * side * oo)
-                                row.append(wall.add_vert((px, py, float(zz)),
-                                           (-nx[ii] * side * (1 - nz), -ny[ii] * side * (1 - nz), nz),
-                                           (s[ii] / 2.2, (zz - z[ii] + 0.25) / 0.8)))
+                                row.append(wall.add_vert((px, py, float(zz)), nn, uv))
                             rows.append(row)
                         for k in range(len(run) - 1):
-                            for c in range(3):
-                                wall.quad('gmr_cobble_top' if c == 1 else 'gmr_cobble',
-                                          rows[k][c], rows[k+1][c],
+                            for c, mat in ((0, 'gmr_cobble'), (2, 'gmr_cobble_top'),
+                                           (4, 'gmr_cobble')):
+                                wall.quad(mat, rows[k][c], rows[k+1][c],
                                           rows[k+1][c+1], rows[k][c+1])
                         merge_mesh(props, wall)
                     run = []
@@ -1229,7 +1238,9 @@ def build_vegetation(target=215000):
         north_facing = dzdy > 0.15  # ground rises to south -> slope faces north
         if gz > 760 and north_facing and rng.random() < 0.45:
             kind, scale = 'gmr_pine', rng.uniform(0.75, 1.35)
-        elif green > 0.018 and slope < 0.7 and rng.random() < 0.03:
+        elif green > 0.018 and slope < 0.7 and rng.random() < 0.10 and \
+                gz < float(np.mean([sample_dem(np.array([px + dx]), np.array([py + dy]))[0]
+                                    for dx, dy in ((18, 0), (-18, 0), (0, 18), (0, -18))])) - 1.5:
             kind, scale = 'gmr_oak', rng.uniform(0.55, 1.05)
         else:
             kind, scale = 'gmr_bush', rng.uniform(1.1, 2.6) * (1.25 if abs(off) > 120 else 1.0)
@@ -1335,7 +1346,7 @@ def build_level(statics, ts_name, veg_counts):
     write_lines(f'{OUT}/main/MissionGroup/items.level.json', groups)
     env = [
         {'name': 'theLevelInfo', 'class': 'LevelInfo', '__parent': 'Environment',
-         'nearClip': 0.1, 'visibleDistance': 14000, 'fogDensity': 0.00032,
+         'nearClip': 0.1, 'visibleDistance': 14000, 'fogDensity': 0.00055,
          'fogAtmosphereHeight': 900, 'gravity': -9.80665,
          'globalEnviromentMap': 'BNG_Sky_02_cubemap'},
         {'name': 'tod', 'class': 'TimeOfDay', '__parent': 'Environment',
@@ -1364,10 +1375,10 @@ def build_level(statics, ts_name, veg_counts):
          'scale': [1, 1, 1], 'collisionType': col}
         for name, rel, col in statics])
     gc_types = [  # layer, uv quadrant, prob, sizeMin, sizeMax, slope, wind, shape
-        ('gmr_golden', [0.0, 0.5, 0.5, 0.5], 0.34, 0.35, 0.8, 50, 0.7, ''),
-        ('gmr_chaparral', [0.5, 0.5, 0.5, 0.5], 0.42, 0.35, 0.85, 50, 0.7, ''),
-        ('gmr_chaparral', [0.0, 0.0, 0.5, 0.5], 0.26, 1.2, 2.4, 50, 0.25, ''),
-        ('gmr_golden', [0.5, 0.0, 0.5, 0.5], 0.24, 1.2, 2.4, 50, 0.25, ''),
+        ('gmr_golden', [0.0, 0.0, 0.5, 0.5], 0.55, 0.45, 1.0, 50, 0.7, ''),
+        ('gmr_chaparral', [0.5, 0.0, 0.5, 0.5], 0.65, 0.45, 1.05, 50, 0.7, ''),
+        ('gmr_chaparral', [0.0, 0.5, 0.5, 0.5], 0.5, 1.4, 2.8, 50, 0.25, ''),
+        ('gmr_golden', [0.5, 0.5, 0.5, 0.5], 0.45, 1.4, 2.8, 50, 0.25, ''),
         ('gmr_rock', [0.0, 0.0, 1.0, 1.0], 0.06, 0.35, 1.7, 60, 0.0,
          f'{VP}/art/shapes/gc_rock.dae'),
     ]
@@ -1378,9 +1389,9 @@ def build_level(statics, ts_name, veg_counts):
         {'class': 'GroundCover', 'name': 'gmr_groundcover_obj', '__parent': 'Vegetation',
          'position': [0, 0, 0], 'rotationMatrix': [1, 0, 0, 0, 1, 0, 0, 0, 1],
          'scale': [1, 1, 1],
-         'material': 'gmr_groundcover', 'radius': 90, 'dissolveRadius': 75,
-         'gridSize': 15, 'maxElements': 600000, 'zOffset': -0.02, 'seed': 4242,
-         'shapeCullRadius': 44, 'shapesCastShadows': False,
+         'material': 'gmr_groundcover', 'radius': 110, 'dissolveRadius': 95,
+         'gridSize': 15, 'maxElements': 1200000, 'zOffset': -0.02, 'seed': 4242,
+         'shapeCullRadius': 44, 'shapesCastShadows': True,
          'Types': [{'billboardUVs': t[1], 'layer': t[0], 'probability': t[2],
                     'sizeMin': t[3], 'sizeMax': t[4], 'sizeExponent': 0.7,
                     'maxSlope': t[5], 'windScale': t[6], 'shapeFilename': t[7],

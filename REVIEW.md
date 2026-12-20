@@ -113,3 +113,18 @@ white-noise alpha; default ScatterSky, startTime 0.30; veg bald
 buffer abs(off)<7.5; oaks ungated by concavity; corridor ortho
 stretch; cobble wall cap UV constant + smooth normals; prop spacing
 rhythm; make_review SHOTS stale. Adopted as pass order.
+
+## External review round 2 (2026-12-20)
+GC billboardUVs top-left origin: tuft/shrub quadrants vertically
+swapped (giant straw brooms = tuft atlas in 1.2-2.4m shrub slots;
+tiny black blobs = shrub atlas in tuft slots). Macro achromatic
+near-white. Species leaf sigma 34 -> 14. Remove baked shoulder.
+Review CSS max-width match embed width. Rating 4.5 vanilla / 4.0 real.
+Rebuild47 verified progress/66: encroachment works, brush at white
+line; ScatterSky darker; terrain still yellow-green patches.
+
+## Critique round 5 (rebuild50/progress69)
+5.0 vanilla / 4.0 real, unchanged. Coverage+value structure, not hue:
+bare yellow felt foreground, GC under-populated, foliage black
+confetti, far hills bald/pale, asphalt pale/clean, props loaves,
+park oaks persist. Next: GC density/size/shadow, fog, species scale.
